@@ -1,6 +1,7 @@
 package com.mustakimzx.assistant
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -30,13 +31,13 @@ object GeminiClient {
         }
 
         val prompt = """
-You are MUSTAKIMZX AI ASSISTANT.
-Read the following captured screen text carefully. Identify the multiple-choice question and its options (A, B, C, D or equivalents).
-Find the single most accurate option and briefly explain why it is correct.
-Respond strictly in $language.
+            You are MUSTAKIMZX AI ASSISTANT.
+            Read the following captured screen text carefully. Identify the multiple-choice question and its options (A, B, C, D or equivalents).
+            Find the single most accurate option and briefly explain why it is correct.
+            Respond strictly in $language.
 
-Screen Text:
-$screenText
+            Screen Text:
+            $screenText
         """.trimIndent()
 
         val partsArray = JSONArray().put(JSONObject().put("text", prompt))
@@ -47,34 +48,52 @@ $screenText
         val body = payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType())
         val url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=$apiKey"
 
-        val request = Request.Builder()
-            .url(url)
-            .post(body)
-            .build()
+        val maxRetries = 3
+        var attempt = 0
 
-        try {
-            client.newCall(request).execute().use { response ->
-                val rawBody = response.body?.string().orEmpty()
-                if (!response.isSuccessful) {
-                    return@withContext "API Error (${response.code}): $rawBody"
-                }
-                val json = JSONObject(rawBody)
-                val candidates = json.optJSONArray("candidates")
-                val firstPart = candidates
-                    ?.optJSONObject(0)
-                    ?.optJSONObject("content")
-                    ?.optJSONArray("parts")
-                    ?.optJSONObject(0)
-                    ?.optString("text")
+        while (true) {
+            attempt++
+            val request = Request.Builder()
+                .url(url)
+                .post(body)
+                .build()
 
-                if (!firstPart.isNullOrBlank()) {
-                    firstPart.trim()
-                } else {
-                    "उत्तर प्राप्त नहीं हो सका।"
+            try {
+                client.newCall(request).execute().use { response ->
+                    val rawBody = response.body?.string().orEmpty()
+                    if (!response.isSuccessful) {
+                        val isRetryable = response.code == 503 || response.code == 429
+                        if (isRetryable && attempt <= maxRetries) {
+                            delay(attempt * 1200L)
+                            return@use ""
+                        }
+                        return@withContext "API Error (${response.code}): $rawBody"
+                    }
+
+                    val json = JSONObject(rawBody)
+                    val candidates = json.optJSONArray("candidates")
+                    val firstPart = candidates
+                        ?.optJSONObject(0)
+                        ?.optJSONObject("content")
+                        ?.optJSONArray("parts")
+                        ?.optJSONObject(0)
+                        ?.optString("text")
+
+                    return@withContext if (!firstPart.isNullOrBlank()) {
+                        firstPart.trim()
+                    } else {
+                        "उत्तर प्राप्त नहीं हो सका।"
+                    }
                 }
+            } catch (e: Exception) {
+                if (attempt <= maxRetries) {
+                    delay(attempt * 1200L)
+                    continue
+                }
+                return@withContext "नेटवर्क या अनुरोध त्रुटि: ${e.localizedMessage ?: "Unknown error"}"
             }
-        } catch (e: Exception) {
-            "नेटवर्क या अनुरोध त्रुटि: ${e.localizedMessage ?: "Unknown error"}"
         }
+        @Suppress("UNREACHABLE_CODE")
+        "उत्तर प्राप्त नहीं हो सका।"
     }
 }
