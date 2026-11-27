@@ -45,7 +45,7 @@ $screenText
         val payload = JSONObject().put("contents", contentsArray)
 
         val body = payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType())
-        val url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=$apiKey"
+        val url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=$apiKey"
 
         val request = Request.Builder()
             .url(url)
