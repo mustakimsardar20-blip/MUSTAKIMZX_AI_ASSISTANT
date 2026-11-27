@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MUSTAKIMZX AI ASSISTANT</string>
+    <string name="accessibility_service_description">बटन दबाने पर स्क्रीन का सवाल और विकल्प पढ़ने के लिए Accessibility अनुमति दें।</string>
+</resources>
